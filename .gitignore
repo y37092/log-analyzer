@@ -1,0 +1,9 @@
+# 生成的测试日志，体积大，不提交
+/data/
+
+# 编译出来的程序
+/log-analyzer
+/genlog
+/bin/
+*.exe
+*.out
