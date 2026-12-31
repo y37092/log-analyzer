@@ -13,6 +13,10 @@ import (
 const (
 	// maxLogLineBytes 限制单行日志最大为 1 MB。
 	maxLogLineBytes = 1 << 20
+
+	// maxReportedParseErrors 限制最多输出多少条解析失败的原因，
+	// 防止文件格式整个不对时刷屏。
+	maxReportedParseErrors = 5
 )
 
 // AnalyzeFile 分析指定日志文件。
@@ -59,6 +63,13 @@ func AnalyzeFile(filePath string, parseErrorOutput io.Writer) (*stats.Statistics
 
 		if err != nil {
 			// 解析错误只影响当前行，不影响整个文件。
+			result.AddSkipped()
+
+			// 超过上限后只计数，不再输出原因。
+			if result.SkippedLines() > maxReportedParseErrors {
+				continue
+			}
+
 			if _, writeErr := fmt.Fprintf(
 				parseErrorOutput,
 				"第 %d 行：%v\n",
@@ -76,7 +87,7 @@ func AnalyzeFile(filePath string, parseErrorOutput io.Writer) (*stats.Statistics
 		}
 
 		// 6. 将解析成功的数据加入统计。
-		result.Add(entry.StatusCode, entry.Path)
+		result.Add(entry.StatusCode, entry.Path, entry.Duration)
 	}
 
 	// 7. 检查读取过程中是否发生错误。

@@ -136,3 +136,24 @@ func TestAnalyzeFileNotFound(t *testing.T) {
 		t.Errorf("result = %+v, want nil", result)
 	}
 }
+
+func TestAnalyzeFileLimitsReportedErrors(t *testing.T) {
+	var stderr bytes.Buffer
+
+	result, err := AnalyzeFile("../../testdata/bad.log", &stderr)
+	if err != nil {
+		t.Fatalf("AnalyzeFile() error = %v", err)
+	}
+
+	if got := strings.Count(stderr.String(), "\n"); got != maxReportedParseErrors {
+		t.Errorf("reported errors = %d, want %d", got, maxReportedParseErrors)
+	}
+
+	if result.TotalLines() != 9 || result.SkippedLines() != 9 {
+		t.Errorf(
+			"total = %d, skipped = %d, want 9, 9",
+			result.TotalLines(),
+			result.SkippedLines(),
+		)
+	}
+}
