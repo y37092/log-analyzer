@@ -261,7 +261,46 @@ go run ./cmd/genlog data/access.log 1000000
 
 上述 100 万行日志的平均耗时约为 0.188 秒，P95 为 1.438 秒，可用于核对分析结果。
 
-## 8. 项目进度
+## 8. 性能基准
+
+### 8.1 测试环境
+
+- CPU：13th Gen Intel Core i5-13600KF，分到 8 个逻辑核（4 核 8 线程）。
+- Go 版本：go1.27.5 linux/amd64。
+- 系统：Ubuntu 24.04，在 Hyper-V 虚拟机的 WSL2 里运行。
+
+### 8.2 测试数据
+
+100 万行、约 117 MB 的日志，由 `genlog` 生成，命令见第 7 节。
+
+### 8.3 测试方法
+
+先编译再运行，不用 `go run`，避免把编译时间算进去：
+
+```bash
+go build -o bin/log-analyzer ./cmd/log-analyzer
+
+for i in 1 2 3 4 5 6; do
+  time ./bin/log-analyzer -file data/access.log > /dev/null
+done
+```
+
+- 耗时看 `real`。第 1 次文件可能还没进内存缓存，不算；取后 5 次的中位数。
+- 内存峰值看 `Maximum resident set size`，测 3 次取中位数：
+
+```bash
+/usr/bin/time -v ./bin/log-analyzer -file data/access.log 2>&1 >/dev/null | grep Maximum
+```
+
+### 8.4 测试结果
+
+| 版本 | 耗时（中位数） | 内存峰值 |
+|---|---|---|
+| 单线程 | 0.450 秒 | 34 MB |
+
+结论：时间主要花在逐行切分、解析和统计上，而不是读文件。依据是 `wc -l` 读完同一个文件只要约 0.010 秒，约占程序耗时的 2%。
+
+## 9. 项目进度
 
 ### 已完成
 
@@ -278,5 +317,6 @@ go run ./cmd/genlog data/access.log 1000000
 - [x] 实现 JSON 格式输出。
 - [x] 支持 `-file`、`-top`、`-format` 命令行参数。
 - [x] 编写各模块和命令行参数的单元测试。
+- [x] 记录单线程版本的耗时基准。
 
 第 2 节列出的功能均已完成。
